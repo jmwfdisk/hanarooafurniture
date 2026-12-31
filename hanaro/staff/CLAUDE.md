@@ -4,7 +4,7 @@ Detail for the 임직원 전용 페이지 (`staff.html`, ~15.5k lines, 9 inline 
 
 Everything below lives in `staff.html` unless stated otherwise. Historical rationale for these designs is in `docs/개발일지.md` (newest first).
 
-> ⚠️ **2026-09-01: 임직원·일반회원 로그인 폐지.** 로그인은 `users.isAdmin === true`인 관리자만 가능하다(`auth.js`의 `enforceAdminOnly` — 관리자가 아니면 인증 성공 후 강제 로그아웃). 즉 **아래 권한 체계는 코드상 그대로 살아 있지만, 현재 이 페이지에 도달할 수 있는 것은 관리자뿐이다** — `userCan`/`asrPerm`은 admin을 항상 통과시키므로 실질적으로 전 권한이 열린 상태로 동작한다. 임직원 로그인을 되살리면 아래 설명이 그대로 다시 유효해진다. 상세·되돌리는 법은 루트 문서의 '로그인·회원가입 폐지' 절과 `docs/개발일지.md` 2026-09-01 참조.
+> **2026-12-31: 임직원 로그인 재개.** 2026-09-01~12-31 사이에는 관리자만 로그인할 수 있었지만, 지금은 관리자와 임직원(`userType === 'employee'`)이 로그인한다(`auth.js`의 `enforceAdminOnly`는 일반회원만 강제 로그아웃). 아래 권한 체계가 다시 그대로 적용된다. 회원가입은 여전히 폐지 상태라 신규 임직원 계정은 만들 수 없다. 상세는 루트 문서의 '로그인 범위' 절과 `docs/개발일지.md` 2026-12-31 참조.
 
 ## Permissions (`users.permissions`, `userCan` / `asrPerm`)
 

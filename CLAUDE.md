@@ -26,11 +26,11 @@ try{cp.execFileSync("node",["--check",t],{stdio:"pipe"})}catch(e){bad++;console.
 console.log(`${f}: ${i} blocks, ${bad} failed`)' hanaro/staff/staff.html
 ```
 
-**Cache-bust bumps must hit every page.** The shared includes are duplicated across **15 HTML pages** (all of `hanaro/**` + `index.html`), so a `?v=` bump is a repo-wide find-and-replace, not a one-file edit. Find the current value before editing:
+**Cache-bust bumps must hit every page.** The shared includes are duplicated across the **15 site pages** (`index.html` + 14 under `hanaro/`), and `messenger.html` additionally loads `auth.js` only (no footer-bar/redesign) — so a `?v=` bump is a repo-wide find-and-replace, not a one-file edit. Find the current value before editing:
 ```
 grep -rho "auth\.js?v=[0-9a-z]*" --include="*.html" --exclude-dir=_backup* . | sort | uniq -c
 ```
-All 15 must end up on the same value (a page left behind keeps serving the stale file). As of 2026-09-01: `auth.js?v=20260828a`, `footer-bar.js?v=20260706a`, `redesign.js?v=20260709g` (redesign.js is on 14 pages — `index.html` inlines its own copy).
+Every page must end up on the same value (a page left behind keeps serving the stale file). Expected counts: **auth.js 16** (15 + messenger), **footer-bar.js 15**, **redesign.js 14** (`index.html` inlines its own copy). As of 2026-12-31: `auth.js?v=20261231a`, `footer-bar.js?v=20260706a`, `redesign.js?v=20260709g`.
 
 To apply Firebase Storage CORS settings after changes to `cors.json`:
 ```
@@ -55,6 +55,8 @@ The site is a hybrid: `index.html` is a single-page app (SPA) that renders multi
 
 ```
 index.html              ← Main SPA (home, product sections, search)
+firebase-messaging-sw.js ← 메신저 웹 푸시 서비스워커. Firebase Messaging 기본 경로라 **사이트 루트 고정**(스코프 `/` = 사이트 전체), 등록은 messenger.html에서만. **fetch 핸들러 추가 금지** — 넣는 순간 전 페이지 요청을 가로채 옛 페이지가 계속 서빙될 수 있다(푸시 수신·클릭 처리만)
+robots.txt, sitemap.xml ← robots는 `/hanaro/staff/`·`/hanaro/school/`·`/hanaro/AS/` 크롤링 차단. sitemap은 공개 12개 URL 수기 관리 — **공개 페이지를 추가·삭제·이동하면 sitemap.xml도 같이 고칠 것**
 hanaro/
   js/auth.js            ← Shared Firebase auth singleton (loaded on every page)
   js/footer-bar.js      ← Shared footer; replaces <footer> content on every page (legal info + cert marks + links/SNS). Cert images in image/ (cert-*.png). Also injects the **'바로가기' dropdown** into `.partner-logos` — STAFF PAGE ONLY (guarded by `location.pathname` `/staff/`). Links live in `SITE_LINKS`, a category-grouped array `[{category, links:[{label,url}]}]`; each include is cache-busted with `?v=YYYYMMDD…` (bump on every edit, all pages). The dropdown menu (`.fbz-sl-menu`) is `position:fixed` with JS-computed coordinates (`positionMenu`, opens upward when there's no room below) — NOT `absolute` — and is **moved to `document.body` (portal) at build time**, because `.partner-logos` is a horizontal-scroll (`overflow-x:auto`) strip on mobile: iOS Safari clips a `fixed` menu left inside the scroll strip to the strip's height, and `.fbz-sitelinks`'s `z-index:30` stacking context would cap the menu under higher-z page elements. Open state = `.open` class on BOTH `.fbz-sitelinks` (caret) and `.fbz-sl-menu` (visibility); the outside-click closer checks `menu.contains(e.target)` too.
@@ -76,7 +78,7 @@ hanaro/
   product/oa.html       ← OA시리즈
   school/school.html    ← 납품학교 리스트 (로그인 필요)
   messenger/messenger.html ← 사내 메신저 (2026-09-01 서비스 종료 — `SERVICE_ENDED=true` 플래그로 종료 안내만 표시. 되살리려면 플래그 false + staff.html `#messenger-nav` 노출. **여기서 `signOut()`을 부르면 홈페이지까지 로그아웃되므로 금지**)
-  staff/staff.html      ← 임직원 전용 게시판 (2026-09-01 로그인 폐지 이후 실질 관리자 전용) — 모듈 상세는 `hanaro/staff/CLAUDE.md`
+  staff/staff.html      ← 임직원 전용 게시판 (관리자·임직원 로그인 — 2026-12-31 임직원 로그인 재개) — 모듈 상세는 `hanaro/staff/CLAUDE.md`
   lib/tabulator/        ← Locally bundled Tabulator.js (fallback)
   school/lib/tabulator/ ← Second copy of Tabulator, loaded by school.html
 ```
@@ -85,7 +87,7 @@ hanaro/
 
 The working tree contains scratch, stale, and binary files that are **not** the live site — don't edit them assuming they're canonical:
 - `hanaro/js/auth.js` is the live auth singleton. `auth_js_1단계_버전.js` (root) is an older "1단계" snapshot — do not edit it.
-- `sample.html`, `sample2.html`, `search.html` (root) and `hanaro/AS/이전as.html`, `hanaro/AS/테스트.html` are experiments/older versions, not linked from the live site.
+- `sample.html`, `sample2.html`, `search.html` (root) and `hanaro/AS/이전as.html`, `hanaro/AS/테스트.html`, `hanaro/school/school.html.backup` are experiments/older versions, not linked from the live site. `index2.html` (root) is an empty untracked placeholder.
 - `_backup/` is a gitignored duplicate of `index.html` + `hanaro/`. Edits there have no effect on production.
 - `.gitignore` excludes `_backup/`, `_backup_predesign_2026-07-06/` (리디자인 전 백업), `.cursor/`, `docs/`, `*.psd`, `*.clip`, `.DS_Store`, so design sources (`.psd`, `.clip`) and the internal docs live in the tree but stay untracked (`docs/` is 내부 참고 문서, 배포 불필요 — edits there never reach the repo/production).
 - **Two parallel doc sets, one per agent**: `CLAUDE.md` (Claude Code) and `AGENTS.md` (Codex, untracked) hold the same content — a pair in the repo root and a pair in `hanaro/staff/`, each auto-loaded for its own directory. They drift: after editing one, copy it onto its sibling and re-apply the differing header lines (the title, the "guidance to …" line, and the cross-references to the other file in the pair).
@@ -112,18 +114,17 @@ This file is a **singleton** that must be loaded before any page-specific script
 | `isAdmin` | `true` / `false` | Admin flag (separate from userType) |
 | `status` | `'pending'`, `'approved'` | Registration approval state |
 
-**⚠ 2026-09-01부터 임직원·일반회원의 회원가입·로그인은 폐지됐다 — 아래 문단은 코드에 남아 있는 구조 설명이고, 실제로는 `register()`가 안내창만 띄우고 반환한다. 다음 절 '로그인·회원가입 폐지' 참조.** New registrations are created with `status: 'pending'` and require admin approval before login works. **Server-side too (2026-07-13)**: the Firestore `isEmployee()` helper requires `status=='approved'` (docs missing the field are grandfathered as approved — safe because the create rule forces `status:'pending'`), and `permFor()`/`hrManager()`/`payManager()` require an approved employee. The `users` create rule whitelists `userType` to `general`/`employee` and blocks self-granting `permissions`/`scheduleEditor`/`empGroup:'hq'` at signup. Employee buttons (`#employee-button`, `.employee-button`) are `disabled` for non-employees. `org` (소속), `position` (직급 / 직책), `name` (이름), `phone` (연락처) are collected at signup. In the member table (admin-only): `org`·`position`·`name`·`phone` are all **admin-editable inline** (`editMemberOrg`/`editMemberPosition`/`editMemberName`/`editMemberPhone` + their `saveMember*`); `phone` renders as a small 📞 sub-line under the name in the 이름 cell (no separate column). `position` is **required for 일반회원** at signup, optional for 임직원. **The register form HTML is duplicated static markup across ~13 pages, so `auth.js`'s `setupRegisterForm()` (called from `showAuthTab('register')`) restructures it at runtime in ONE place** — injects the `#reg-position` input above 이름, removes the legacy `#reg-user-type` dropdown, and replaces the single 회원가입 button with **two**: **임직원 가입신청** → `register('employee')` and **일반회원 가입신청** → `register('general')` (`register(userTypeArg)` takes the type from the button, falling back to the dropdown then `'general'`). **본사 임직원 is NOT chosen at signup** — an admin promotes a member via the 회원관리 유형 select (`changeMemberType('employee-hq')` → `userType:'employee'`+`empGroup:'hq'`). `register('employee-hq')` still exists but is no longer wired to any signup button. Stale-cached old `auth.js` degrades gracefully; `auth.js` includes are cache-busted with `?v=YYYYMMDD` on all pages (bump on every auth.js edit — currently `?v=20260828a`). The login form is also duplicated static markup: `ensureRememberIdUI()` (called from `showLogin`) injects the **'아이디 저장' checkbox** at runtime (right-aligned under the password field); when checked, the successful login email is kept in `localStorage('savedLoginId')` and auto-filled next time (unchecked login clears it). `position`/`phone` are extra fields on the `users` doc; the self-edit Firestore rule allowlist is `org`/`position` only (see Firebase Auth section — name/phone are admin-only).
+**⚠ 회원가입은 2026-09-01부터 폐지 상태다(임직원 로그인은 2026-12-31 재개, 일반회원 로그인은 폐지) — 아래 문단의 가입 흐름은 코드에 남아 있는 구조 설명이고, 실제로는 `register()`가 안내창만 띄우고 반환한다. 다음 절 '로그인 범위' 참조.** New registrations are created with `status: 'pending'` and require admin approval before login works. **Server-side too (2026-07-13)**: the Firestore `isEmployee()` helper requires `status=='approved'` (docs missing the field are grandfathered as approved — safe because the create rule forces `status:'pending'`), and `permFor()`/`hrManager()`/`payManager()` require an approved employee. The `users` create rule whitelists `userType` to `general`/`employee` and blocks self-granting `permissions`/`scheduleEditor`/`empGroup:'hq'` at signup. Employee buttons (`#employee-button`, `.employee-button`) are `disabled` for non-employees. `org` (소속), `position` (직급 / 직책), `name` (이름), `phone` (연락처) are collected at signup. In the member table (admin-only): `org`·`position`·`name`·`phone` are all **admin-editable inline** (`editMemberOrg`/`editMemberPosition`/`editMemberName`/`editMemberPhone` + their `saveMember*`); `phone` renders as a small 📞 sub-line under the name in the 이름 cell (no separate column). `position` is **required for 일반회원** at signup, optional for 임직원. **The register form HTML is duplicated static markup across ~13 pages, so `auth.js`'s `setupRegisterForm()` (called from `showAuthTab('register')`) restructures it at runtime in ONE place** — injects the `#reg-position` input above 이름, removes the legacy `#reg-user-type` dropdown, and replaces the single 회원가입 button with **two**: **임직원 가입신청** → `register('employee')` and **일반회원 가입신청** → `register('general')` (`register(userTypeArg)` takes the type from the button, falling back to the dropdown then `'general'`). **본사 임직원 is NOT chosen at signup** — an admin promotes a member via the 회원관리 유형 select (`changeMemberType('employee-hq')` → `userType:'employee'`+`empGroup:'hq'`). `register('employee-hq')` still exists but is no longer wired to any signup button. Stale-cached old `auth.js` degrades gracefully; `auth.js` includes are cache-busted with `?v=YYYYMMDD` on all pages (bump on every auth.js edit — currently `?v=20261231a`). The login form is also duplicated static markup: `ensureRememberIdUI()` (called from `showLogin`) injects the **'아이디 저장' checkbox** at runtime (right-aligned under the password field); when checked, the successful login email is kept in `localStorage('savedLoginId')` and auto-filled next time (unchecked login clears it). `position`/`phone` are extra fields on the `users` doc; the self-edit Firestore rule allowlist is `org`/`position` only (see Firebase Auth section — name/phone are admin-only).
 
-### 로그인·회원가입 폐지 (관리자 전용, 2026-09-01)
+### 로그인 범위: 관리자·임직원만 (일반회원 로그인·회원가입은 폐지)
 
-임직원·일반회원의 **로그인과 회원가입이 폐지**되었다. 로그인은 **`users.isAdmin === true`인 관리자만** 가능하다.
+2026-09-01에 임직원·일반회원의 로그인과 회원가입을 모두 폐지했다가, **2026-12-31에 임직원 로그인만 다시 열었다.** 지금 로그인할 수 있는 계정은 **`users.isAdmin === true`인 관리자와 `userType === 'employee'`인 임직원**이다. 일반회원 로그인과 모든 회원가입은 여전히 막혀 있다.
 
-- **UI 숨김은 각 페이지 `<head>`의 `#auth-css` 스니펫**(15개 페이지 중복 마크업)이 담당한다. 로그아웃 상태(`html[data-auth="out"]`)에서 `#login-link`·`.fh-dlogin`·`.fh-drawer-cta`와 임직원 버튼 일체(`.employee-btn`/`.employee-button`/`#employee-button`/`#employee-button-mobile`/`.fh-drawer-staff`)를 `display:none`으로 감춘다. 로그인한 관리자(`data-auth="in"`)에게는 로그아웃·임직원 버튼이 그대로 보인다.
-- **관리자 진입은 URL 파라미터** — 주소에 `?login=1`(또는 `#login`)을 붙이면 스니펫이 `<html data-login-ui="1">`을 심어 로그인 버튼을 되살리고, `auth.js`가 `DOMContentLoaded`에서 로그인 창을 자동으로 연다. 예: `https://hanarooa.com/?login=1`.
-- **서버 아닌 클라이언트 차단**이다. `auth.js`의 `enforceAdminOnly(userData)`가 인증 성공 후 `isAdmin`이 아니면 즉시 `signOut` + 세션 정리 + 안내창(`LOGIN_DISABLED_MSG`)을 띄우고, staff 페이지에 있었다면 홈으로 돌려보낸다. 세 경로 모두에 걸려 있다(빠른 복원 경로, 일반 리스너 경로, `DOMContentLoaded`의 `auth.currentUser` 확인). Firestore 일시 장애 폴백(`_fallback`)일 때는 판단을 보류해 관리자가 조회 실패만으로 튕기지 않는다. 안내창은 `adminBlockNotified`로 한 번만 뜬다.
-- `register()`는 첫 줄에서 안내창만 띄우고 반환한다 — 가입 처리는 일어나지 않는다.
-- 납품학교 리스트의 로그인 안내 모달(index.html·school.html)과 A/S 목록 비로그인 안내 문구도 '폐지' 안내로 교체했다.
-- 되살리려면: `enforceAdminOnly` 호출 3곳과 `register()` 첫 줄의 조기 반환을 제거하고, `#auth-css` 스니펫의 숨김 규칙을 15개 페이지에서 빼면 된다.
+- **로그인·임직원 버튼은 다시 보인다.** 각 페이지 `<head>`의 `#auth-css` 스니펫(15개 페이지 중복 마크업)에서 로그아웃 상태 숨김 규칙을 뺐다. 스니펫이 `?login=1`(또는 `#login`)에서 `<html data-login-ui="1">`을 심는 코드와, `auth.js`가 그 주소에서 로그인 창을 자동으로 여는 동작은 남아 있다(바로가기용, 필수 아님).
+- **차단은 클라이언트 측**이다. `auth.js`의 `enforceAdminOnly(userData)`(이름은 관리자 전용 시절 그대로)가 인증 성공 후 관리자도 임직원도 아니면 즉시 `signOut` + 세션 정리 + 안내창(`LOGIN_DISABLED_MSG` = '일반회원 로그인은 폐지되었습니다.')을 띄우고, staff 페이지에 있었다면 홈으로 돌려보낸다. 세 경로 모두에 걸려 있다(빠른 복원 경로, 일반 리스너 경로, `DOMContentLoaded`의 `auth.currentUser` 확인). Firestore 일시 장애 폴백(`_fallback`)일 때는 판단을 보류한다. 안내창은 `adminBlockNotified`로 한 번만 뜬다. 승인 대기(`status:'pending'`) 차단과 staff 페이지 접근 제어(`checkStaffAccess`)는 기존 로직 그대로다.
+- `register()`는 첫 줄에서 안내창(`SIGNUP_DISABLED_MSG` = '회원가입은 폐지되었습니다.')만 띄우고 반환한다 — **신규 임직원은 가입할 수 없다**(되살리려면 이 조기 반환 제거).
+- 납품학교 리스트의 로그인 안내 모달(index.html·school.html)은 '임직원 로그인 후 확인' + 로그인하기 버튼으로 되돌렸다. A/S 목록 비로그인 안내 문구는 '관리자만 확인 가능' 그대로다.
+- 일반회원까지 되살리려면: `enforceAdminOnly` 호출 3곳과 `register()` 첫 줄의 조기 반환을 제거하면 된다.
 
 ### Firestore Collections
 
@@ -147,7 +148,7 @@ This file is a **singleton** that must be loaded before any page-specific script
 
 ### Staff Page (`hanaro/staff/staff.html`) — detail in `hanaro/staff/CLAUDE.md`
 
-`staff.html` is one ~15.5k-line file holding every employee tool, and its module notes are **half of this document's former size**, so they live in **`hanaro/staff/CLAUDE.md`** — automatically loaded when you work in that directory. Read it before editing `staff.html`; skip it entirely otherwise. It covers:
+`staff.html` is one ~16k-line file holding every employee tool, and its module notes are **half of this document's former size**, so they live in **`hanaro/staff/CLAUDE.md`** — automatically loaded when you work in that directory. Read it before editing `staff.html`; skip it entirely otherwise. It covers:
 
 - **Permissions** (`users.permissions`, `userCan(area)` / `asrPerm()`, `PERM_AREAS`, the 권한설정 modal) — which gates are client-only vs. enforced in the Firestore rules.
 - **연월차일정 캘린더** — the calendar engine shared with 주요회사운영, 월별 결재 도장, and the per-group month lock.
