@@ -1224,7 +1224,7 @@
 <script>/* 로그인 UI 상태를 <html data-auth>로 확정: 첫 페인트부터 고정, 이후 auth.js가 이 속성만 갱신.
    #auth-css(!important)가 data-auth에 따라 표시를 강제 → 비동기 인증 복원 중 인라인 display가
    잠깐 바뀌어도 헤더(로그인/로그아웃) 표시가 흔들리지 않는다(네비 이동 깜빡임 방지). */
-(function(){try{var on=sessionStorage.getItem("loggedIn")==="true"&&!!sessionStorage.getItem("loggedInUser");document.documentElement.setAttribute("data-auth",on?"in":"out");if(/[?&]login=1(&|$)/.test(location.search)||location.hash==="#login")document.documentElement.setAttribute("data-login-ui","1");var s=document.createElement("style");s.id="auth-css";s.textContent="html[data-auth=\u0027in\u0027] #login-link{display:none!important}html[data-auth=\u0027in\u0027] #logout-link{display:flex!important}html[data-auth=\u0027out\u0027] #logout-link{display:none!important}html[data-auth=\u0027out\u0027] #login-link{display:flex!important}html[data-auth=\u0027out\u0027]:not([data-login-ui]) #login-link,html[data-auth=\u0027out\u0027]:not([data-login-ui]) .fh-dlogin,html[data-auth=\u0027out\u0027]:not([data-login-ui]) .fh-drawer-cta{display:none!important}html[data-auth=\u0027out\u0027] .employee-btn,html[data-auth=\u0027out\u0027] .employee-button,html[data-auth=\u0027out\u0027] #employee-button,html[data-auth=\u0027out\u0027] #employee-button-mobile,html[data-auth=\u0027out\u0027] .fh-drawer-staff{display:none!important}";(document.head||document.documentElement).appendChild(s);}catch(e){}})();</script>
+(function(){try{var on=sessionStorage.getItem("loggedIn")==="true"&&!!sessionStorage.getItem("loggedInUser");document.documentElement.setAttribute("data-auth",on?"in":"out");if(/[?&]login=1(&|$)/.test(location.search)||location.hash==="#login")document.documentElement.setAttribute("data-login-ui","1");var s=document.createElement("style");s.id="auth-css";s.textContent="html[data-auth=\u0027in\u0027] #login-link{display:none!important}html[data-auth=\u0027in\u0027] #logout-link{display:flex!important}html[data-auth=\u0027out\u0027] #logout-link{display:none!important}html[data-auth=\u0027out\u0027] #login-link{display:flex!important}";(document.head||document.documentElement).appendChild(s);}catch(e){}})();</script>
 </head>
 
     <body>
@@ -1389,7 +1389,7 @@
     </script>
 
     <!-- 공통 인증 스크립트 -->
-    <script src="../js/auth.js?v=20260828a"></script>
+    <script src="../js/auth.js?v=20261231a"></script>
     <script src="../js/footer-bar.js?v=20260706a"></script>
 <script src="../js/redesign.js?v=20260709g"></script>
 
@@ -1565,9 +1565,9 @@ document.addEventListener('DOMContentLoaded', function () {
     <!-- 로그인 안내 모달 -->
     <div class="login-notice-modal" id="login-notice-modal">
         <div class="login-notice-content">
-            <h3>서비스 종료 안내</h3>
-            <p>임직원 및 로그인 기능이 폐지되었습니다.<br>납품학교 리스트는 더 이상 제공되지 않습니다.</p>
-            <button onclick="closeLoginNotice();">확인</button>
+            <h3>로그인이 필요합니다</h3>
+            <p>납품학교 리스트는 임직원 로그인 후 확인할 수 있습니다.</p>
+            <button onclick="closeLoginNotice(); showLogin();">로그인하기</button>
         </div>
     </div>
 

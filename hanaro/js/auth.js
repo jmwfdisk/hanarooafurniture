@@ -51,13 +51,14 @@ let isRegistering = false;      // 가입 신청 진행 중 — 연타 차단 + 
 // sessionStorage에 쓰기 직전 값이 그대로인지 재확인한다(로그아웃 이후 뒤늦게 도착한 응답이 세션을 부활시키는 문제 방지).
 let authEpoch = 0;
 
-// ── 임직원·일반회원 로그인/회원가입 폐지 (2026-09-01) ────────────────────────────
-// 관리자(users.isAdmin === true)만 로그인할 수 있다.
-//  - 회원가입: 임직원·일반회원 모두 차단 → 안내창만 표시
-//  - 로그인: 관리자가 아닌 계정은 인증에 성공해도 즉시 강제 로그아웃 + 안내창
-//  - 헤더/드로어의 '로그인'·'임직원' 버튼은 각 페이지 <head>의 #auth-css 스니펫이 숨긴다.
-//    관리자는 주소 뒤에 ?login=1 (또는 #login)을 붙이면 로그인 창이 열린다.
-const LOGIN_DISABLED_MSG = '임직원 및 로그인 기능이 폐지되었습니다.';
+// ── 일반회원 로그인·회원가입 폐지 (2026-09-01, 임직원 로그인은 2026-12-31 재개) ────────────────────────────
+// 2026-12-31 임직원 로그인 재개: 관리자(users.isAdmin === true)와 임직원(userType === 'employee')은 로그인할 수 있다.
+//  - 회원가입: 여전히 차단 → 안내창만 표시 (SIGNUP_DISABLED_MSG)
+//  - 로그인: 일반회원 계정은 인증에 성공해도 즉시 강제 로그아웃 + 안내창 (LOGIN_DISABLED_MSG)
+//  - 헤더/드로어의 '로그인'·'임직원' 버튼은 다시 보인다 (각 페이지 <head>의 #auth-css 스니펫에서 숨김 규칙 제거).
+//    주소 뒤에 ?login=1 (또는 #login)을 붙이면 로그인 창이 바로 열리는 진입로는 그대로 둔다.
+const LOGIN_DISABLED_MSG = '일반회원 로그인은 폐지되었습니다.';
+const SIGNUP_DISABLED_MSG = '회원가입은 폐지되었습니다.';
 let adminBlockNotified = false; // 안내창 중복 방지 — 차단 경로가 여러 곳(리스너·복원 확인)이라 한 번만 띄운다
 
 // 관리자용 숨은 로그인 진입 여부 (?login=1 또는 #login)
@@ -69,12 +70,13 @@ function adminLoginRequested() {
     }
 }
 
-// 관리자가 아닌 계정을 강제로 로그아웃시킨다. 차단했으면 true.
-// Firestore 일시 장애 폴백(_fallback)일 때는 판단을 보류한다 — 조회 실패만으로 관리자가 튕기면 안 됨.
+// 관리자·임직원이 아닌 계정(일반회원)을 강제로 로그아웃시킨다. 차단했으면 true.
+// Firestore 일시 장애 폴백(_fallback)일 때는 판단을 보류한다 — 조회 실패만으로 정상 계정이 튕기면 안 됨.
+// (함수 이름은 관리자 전용 시절의 것 — 호출부 3곳과 문서가 이 이름을 가리켜 그대로 둔다)
 async function enforceAdminOnly(userData) {
-    if (!userData || userData._fallback || userData.isAdmin === true) return false;
+    if (!userData || userData._fallback || userData.isAdmin === true || userData.userType === 'employee') return false;
 
-    logWarn('[로그인 차단] 관리자 계정이 아님 — 강제 로그아웃');
+    logWarn('[로그인 차단] 관리자·임직원 계정이 아님 — 강제 로그아웃');
     try {
         if (auth) await auth.signOut();
     } catch (error) {
@@ -337,7 +339,7 @@ function setupAuthStateListener() {
                                 if (epochAtStart !== authEpoch || !auth || !auth.currentUser || auth.currentUser.uid !== user.uid) return;
                                 if (userData) {
                                     userData = preferStoredProfile(userData, user.uid); // 폴백이 정상 프로필을 덮지 않게
-                                    // 관리자 외 로그인 폐지 — 남아 있던 임직원/일반회원 세션도 여기서 정리된다
+                                    // 일반회원 로그인 폐지 — 남아 있던 일반회원 세션도 여기서 정리된다
                                     if (await enforceAdminOnly(userData)) return;
                                     sessionStorage.setItem("loggedInUser", JSON.stringify(userData));
                                     sessionStorage.setItem("loggedIn", "true");
@@ -404,7 +406,7 @@ function setupAuthStateListener() {
             }
             userData = preferStoredProfile(userData, user.uid); // 폴백(guest)이 정상 프로필을 덮지 않게
 
-            // 관리자 외 로그인 폐지 — 로그인 UI를 세우기 전에 차단해야 '환영합니다'가 뜨지 않는다
+            // 일반회원 로그인 폐지 — 로그인 UI를 세우기 전에 차단해야 '환영합니다'가 뜨지 않는다
             if (await enforceAdminOnly(userData)) return;
 
             // 항상 로그인 상태 유지 (Firestore 접근 실패와 무관)
@@ -739,7 +741,7 @@ document.addEventListener('DOMContentLoaded', function() {
                         if (epochAtStart !== authEpoch || !auth || !auth.currentUser || auth.currentUser.uid !== currentUser.uid) return;
                         userData = preferStoredProfile(userData, currentUser.uid);
 
-                        // 관리자 외 로그인 폐지 — 복원된 임직원/일반회원 세션도 여기서 정리
+                        // 일반회원 로그인 폐지 — 복원된 일반회원 세션도 여기서 정리
                         if (await enforceAdminOnly(userData)) return;
 
                         sessionStorage.setItem("loggedInUser", JSON.stringify(userData));
@@ -1429,8 +1431,8 @@ async function login() {
 async function register(userTypeArg) {
     log('[회원가입] register() 함수 호출됨 - userType:', userTypeArg);
 
-    // 임직원·일반회원 회원가입 폐지 — 안내창만 띄우고 가입 처리는 하지 않는다
-    alert(LOGIN_DISABLED_MSG);
+    // 회원가입 폐지 — 안내창만 띄우고 가입 처리는 하지 않는다
+    alert(SIGNUP_DISABLED_MSG);
     return;
 
     // 연타/중복 진입 차단 — 첫 await(initFirebase) 이전에 걸어야 초기화 지연 중 이중 가입 시도가 안 생김
